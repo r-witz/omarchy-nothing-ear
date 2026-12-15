@@ -275,7 +275,7 @@ Item {
   }
 
   function setAnc(mode) {
-    if (!hasControls || applying) return
+    if (!hasControls || !noiseAvailable || applying) return
     var level = Model.ANC_WIRE_LEVELS[mode] === undefined ? ancLevel : Model.ANC_WIRE_LEVELS[mode]
     beginPending("anc", mode,
       { noiseMode: (mode === "off" || mode === "transparency") ? mode : "anc", ancLevel: level },
