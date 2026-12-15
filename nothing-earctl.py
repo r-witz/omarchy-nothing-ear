@@ -378,8 +378,18 @@ def unknown_codec_state() -> dict[str, object]:
     }
 
 
-def host_codec_state(address: str, device_code: int | None = None) -> dict[str, object]:
+def codec_options_for_device(address: str, device_name: str = "") -> list[dict[str, str]]:
     options = host_codec_profiles(address)
+    # The Nothing Ear (open) advertises SBC-XQ but its decoder mishandles the
+    # high-bitpool dual-channel stream (audible artifacts), so never offer it
+    # for that model; other devices keep it.
+    if "(open)" in device_name.lower():
+        options = [option for option in options if option["key"] != "sbc_xq"]
+    return options
+
+
+def host_codec_state(address: str, device_code: int | None = None, device_name: str = "") -> dict[str, object]:
+    options = codec_options_for_device(address, device_name)
     return {
         "available": bool(options),
         "active": active_host_codec(address),
@@ -389,8 +399,8 @@ def host_codec_state(address: str, device_code: int | None = None) -> dict[str, 
     }
 
 
-def set_host_codec(address: str, key: str) -> tuple[bool, str]:
-    options = host_codec_profiles(address)
+def set_host_codec(address: str, key: str, device_name: str = "") -> tuple[bool, str]:
+    options = codec_options_for_device(address, device_name)
     selected = next((option for option in options if option["key"] == key), None)
     if selected is None:
         available = ", ".join(option["label"] for option in options) or "none"
@@ -539,7 +549,7 @@ def snapshot(device: dict[str, str] | None) -> dict[str, object]:
                     pass
             read_case(battery, address)
 
-        codec = host_codec_state(address, device_codec)
+        codec = host_codec_state(address, device_codec, name)
 
     return {
         "schema_version": 1,
@@ -563,7 +573,7 @@ def control(device: dict[str, str], action: str, value: str) -> tuple[bool, str]
         # Codec selection is a host-side PipeWire operation. It is deliberately
         # separate from the vendor codec flag: the host is the authority on
         # which codecs this particular laptop can actually negotiate.
-        return set_host_codec(address, value)
+        return set_host_codec(address, value, device.get("name", ""))
 
     # Build the frame before touching the radio, so a bad request never costs an
     # RFCOMM session. argparse has already restricted both action and value.
