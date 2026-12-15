@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -22,8 +23,8 @@ Panel {
   property int phraseIndex: 0
 
   readonly property bool hideWhenDisconnected: setting("hideWhenDisconnected", true) === true
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
-  readonly property color urgent: bar ? bar.urgent : Color.urgent
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
+  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
   readonly property color dim: Qt.darker(foreground, 1.55)
   // A bar icon follows `barForeground`, which tracks a transparent bar; panel
   // content follows `foreground`. They are not interchangeable.
