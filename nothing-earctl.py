@@ -530,10 +530,12 @@ def snapshot(device: dict[str, str] | None) -> dict[str, object]:
                     battery.update(parse_components(battery_payload))
 
                 anc_payload = request(sock, parser, CMD_ANC_GET)
-                if anc_payload is None:
-                    errors.append("Noise-control query timed out")
-                else:
+                if anc_payload is not None:
                     noise = parse_anc(anc_payload)
+                # No answer just means the device has no noise control (e.g.
+                # Ear (open) never responds), like latency/codec below: it is
+                # reported as unavailable, not as an error. A transient miss
+                # on a device that has ANC clears on the next refresh.
 
                 latency_payload = request(sock, parser, CMD_LATENCY_GET)
                 if latency_payload is not None:
