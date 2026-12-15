@@ -52,7 +52,7 @@ Panel {
 
   readonly property var codecList: ear.codecOptions
 
-  readonly property bool showNoise: ear.hasControls
+  readonly property bool showNoise: ear.hasControls && ear.noiseAvailable
   readonly property bool showCodec: ear.connected && ear.codecAvailable
   readonly property bool showLatency: ear.hasControls && ear.latencyAvailable
 
