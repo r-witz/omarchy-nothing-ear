@@ -40,6 +40,14 @@ Item {
   // timer: it is armed by a connection and spent on the first attempt.
   property bool retryArmed: true
 
+  // A status read during shell startup can lose a race with BlueZ: the buds are
+  // paired and about to connect, but the helper sees them disconnected and the
+  // widget hides itself. No Bluetooth signal follows because the connection
+  // completed before the shell was listening, so arm one late read on that
+  // first "disconnected" answer. Retried once only; a device that is really
+  // away never causes a polling loop.
+  property bool startupRetryArmed: true
+
   // How long a spinner stays on screen once a change is confirmed, and how long
   // one may spin before the service gives up waiting for the earbuds.
   readonly property int minimumVisibleMs: 600
@@ -204,8 +212,13 @@ Item {
     if (!status.connected) {
       forgetDevice()
       lastError = Model.errorText(status.lastError)
+      if (startupRetryArmed) {
+        startupRetryArmed = false
+        startupRetryTimer.restart()
+      }
       return
     }
+    startupRetryArmed = false
 
     // A refresh that lands right after a control change often finds the RFCOMM
     // channel still busy and reports "connected, no protocol" for one round.
@@ -319,6 +332,15 @@ Item {
   Timer {
     id: retryTimer
     interval: root.retryDelayMs
+    repeat: false
+    onTriggered: root.refresh()
+  }
+
+  // One late read after startup to catch a connection that completed before
+  // the shell was listening. Never repeats for a device that is really away.
+  Timer {
+    id: startupRetryTimer
+    interval: 5000
     repeat: false
     onTriggered: root.refresh()
   }
