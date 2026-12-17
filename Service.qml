@@ -84,19 +84,32 @@ Item {
       }
     }
 
+    // Without a configured address, follow the helper's choose_device(): a
+    // connected device wins over a disconnected one. With two Nothing/CMF devices
+    // paired, the first name match (or the last one the helper reported) may be
+    // the one switched off, and watching it means the service never hears the
+    // other one connect. Reading `connected` here also re-evaluates the binding
+    // when any candidate connects or disconnects.
     var knownAddress = deviceAddress.toLowerCase()
-    if (knownAddress !== "") {
-      for (var j = 0; j < devices.length; j++) {
-        if (String(devices[j].address || "").toLowerCase() === knownAddress) return devices[j]
+    var known = null
+    var firstMatch = null
+    var connectedMatch = null
+    for (var j = 0; j < devices.length; j++) {
+      var device = devices[j]
+      if (knownAddress !== "" && String(device.address || "").toLowerCase() === knownAddress)
+        known = device
+      if (looksLikeNothing(device)) {
+        if (!firstMatch) firstMatch = device
+        if (!connectedMatch && device.connected) connectedMatch = device
       }
     }
+    if (known && known.connected) return known
+    return connectedMatch || known || firstMatch
+  }
 
-    for (var k = 0; k < devices.length; k++) {
-      var name = String(devices[k].deviceName || devices[k].name || "").toLowerCase()
-      if (name.indexOf("nothing") >= 0 || name.indexOf("ear") >= 0 || name.indexOf("cmf") >= 0)
-        return devices[k]
-    }
-    return null
+  function looksLikeNothing(device) {
+    var name = String(device.deviceName || device.name || "").toLowerCase()
+    return name.indexOf("nothing") >= 0 || name.indexOf("ear") >= 0 || name.indexOf("cmf") >= 0
   }
 
   function commandFor(args) {
