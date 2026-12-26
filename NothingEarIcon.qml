@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // A small, theme-coloured pair of earbud silhouettes. Drawing it in QML keeps
 // the bar icon sharp at every scale and avoids another image asset.
@@ -7,7 +8,7 @@ Item {
   id: root
 
   property real iconSize: 16
-  property color color: Color.foreground
+  property color color: Commons.Color.foreground
 
   implicitWidth: iconSize
   implicitHeight: iconSize
@@ -22,7 +23,7 @@ Item {
 
   component Bud: Item {
     id: bud
-    property color ink: Color.foreground
+    property color ink: Commons.Color.foreground
     property bool flip: false
 
     width: root.iconSize * 0.37
