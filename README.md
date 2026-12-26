@@ -1,10 +1,10 @@
 # Nothing Audio for Omarchy
 
 An Omarchy bar widget for Nothing earbuds and headphones: battery, noise
-control, audio codec, and low latency mode. Tested on Nothing Ear and Nothing
-Headphone (1). It speaks the Nothing X protocol over Bluetooth RFCOMM through a
-small Python helper, so there is no daemon and no dependencies beyond
-`busctl` and `pactl`.
+control, audio codec, and low latency mode. Tested on Nothing Ear, Nothing
+Ear (3), and Nothing Headphone (1). It speaks the Nothing X protocol over
+Bluetooth RFCOMM through a small Python helper, so there is no daemon and no
+dependencies beyond `busctl` and `pactl`.
 
 <p align="center">
   <img src="docs/screenshot.png" width="420"
