@@ -73,7 +73,6 @@ DEVICE_CODEC_LABELS = {
 CASE_CACHE_MAX_AGE = 6 * 3600
 
 ADDRESS_RE = re.compile(r"^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$")
-ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def crc16(data: bytes) -> int:
@@ -95,35 +94,55 @@ def packet(command: int, direction: int, payload: bytes = b"", operation: int = 
     return body + struct.pack("<H", crc16(body))
 
 
-def bluetoothctl(*args: str) -> str:
+def bluez_devices() -> list[dict[str, object]]:
+    """Paired devices as BlueZ's own typed properties, read over D-Bus.
+
+    Never parse `bluetoothctl` text here: it mixes state with names chosen by
+    remote devices, so a nearby device could pass for a connected one. Devices
+    that were only discovered are dropped for the same reason.
+    """
     try:
         result = subprocess.run(
-            ["bluetoothctl", *args],
+            [
+                "busctl", "--system", "--json=short", "call", "org.bluez", "/",
+                "org.freedesktop.DBus.ObjectManager", "GetManagedObjects",
+            ],
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             text=True,
             timeout=3,
             check=False,
         )
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    # bluez colourises some listings (a connected device is printed in bold
-    # gray), even when stdout is not a terminal. Every caller parses this
-    # output, so drop the escapes here.
-    return ANSI_RE.sub("", result.stdout)
+        objects = json.loads(result.stdout)["data"][0]
+    except (OSError, subprocess.SubprocessError, ValueError, LookupError, TypeError):
+        return []
 
+    devices: list[dict[str, object]] = []
+    for interfaces in objects.values():
+        def value(interface: str, key: str) -> object:
+            return interfaces.get(interface, {}).get(key, {}).get("data")
 
-def paired_devices() -> list[dict[str, str]]:
-    devices: list[dict[str, str]] = []
-    for line in bluetoothctl("devices").splitlines():
-        parts = line.split(" ", 2)
-        if len(parts) == 3 and parts[0] == "Device" and ADDRESS_RE.match(parts[1]):
-            devices.append({"address": parts[1], "name": parts[2].strip()})
+        address = value("org.bluez.Device1", "Address")
+        if not isinstance(address, str) or not ADDRESS_RE.match(address):
+            continue
+        if value("org.bluez.Device1", "Paired") is not True:
+            continue
+        battery = value("org.bluez.Battery1", "Percentage")
+        devices.append({
+            "address": address,
+            "name": str(value("org.bluez.Device1", "Alias") or "").strip(),
+            "connected": value("org.bluez.Device1", "Connected") is True,
+            "battery": battery if isinstance(battery, int) else -1,
+        })
     return devices
 
 
+def paired_devices() -> list[dict[str, str]]:
+    return [{"address": str(d["address"]), "name": str(d["name"])} for d in bluez_devices()]
+
+
 def is_connected(address: str) -> bool:
-    return re.search(r"^\s*Connected:\s*yes\s*$", bluetoothctl("info", address), re.M) is not None
+    return any(d["connected"] for d in bluez_devices() if str(d["address"]).lower() == address.lower())
 
 
 def looks_like_nothing(name: str) -> bool:
@@ -138,8 +157,8 @@ def choose_device(requested: str = "") -> dict[str, str] | None:
         for device in devices:
             if device["address"].lower() == requested_lower or device["name"].lower() == requested_lower:
                 return device
-        # A configured address is still useful if bluetoothctl has temporarily
-        # omitted it from `devices`.
+        # A configured address is still useful if BlueZ has temporarily
+        # dropped it from its device list.
         if ADDRESS_RE.match(requested):
             return {"address": requested.upper(), "name": "Nothing device"}
         return None
@@ -465,9 +484,8 @@ def cached_case(address: str) -> dict[str, object] | None:
 
 
 def aggregate_battery(address: str) -> int:
-    output = bluetoothctl("info", address)
-    match = re.search(r"Battery Percentage:\s*0x[0-9a-f]+\s*\((\d+)\)", output, re.I)
-    return int(match.group(1)) if match else -1
+    levels = [d["battery"] for d in bluez_devices() if str(d["address"]).lower() == address.lower()]
+    return max(levels, default=-1)
 
 
 def read_case(battery: dict[str, object], address: str) -> None:

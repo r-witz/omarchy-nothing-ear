@@ -4,7 +4,7 @@ An Omarchy bar widget for Nothing earbuds and headphones: battery, noise
 control, audio codec, and low latency mode. Tested on Nothing Ear and Nothing
 Headphone (1). It speaks the Nothing X protocol over Bluetooth RFCOMM through a
 small Python helper, so there is no daemon and no dependencies beyond
-`bluetoothctl` and `pactl`.
+`busctl` and `pactl`.
 
 <p align="center">
   <img src="docs/screenshot.png" width="420"
@@ -32,7 +32,7 @@ omarchy bar move io.github.r-witz.nothing-ear
 ```
 
 Pair the device through the normal Bluetooth panel first. The helper picks the
-first connected device whose name contains `Nothing`, `Ear`, or `CMF`.
+first connected paired device whose name contains `Nothing`, `Ear`, or `CMF`.
 
 ## Settings
 
